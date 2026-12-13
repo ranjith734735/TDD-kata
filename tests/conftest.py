@@ -6,6 +6,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
+from app.models import User
+from app.security import hash_password
 
 TEST_ENGINE = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 TestingSession = sessionmaker(autoflush=False, autocommit=False, bind=TEST_ENGINE)
@@ -30,9 +32,10 @@ def client():
     app.dependency_overrides.clear()
 
 @pytest.fixture
-def db_session():
+def admin_token(client):
     db = TestingSession()
-    try:
-        yield db
-    finally:
-        db.close()
+    db.add(User(name="Admin", email="admin@example.com", password_hash=hash_password("admin-pass-123"), role="admin"))
+    db.commit()
+    db.close()
+    response = client.post("/api/auth/login", json={"email": "admin@example.com", "password": "admin-pass-123"})
+    return response.json()["access_token"]
