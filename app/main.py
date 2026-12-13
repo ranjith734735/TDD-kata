@@ -1,6 +1,5 @@
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -31,13 +30,13 @@ class EventIn(BaseModel):
     category: str = Field(min_length=2, max_length=60)
     starts_at: datetime
     ticket_price: Decimal = Field(ge=0)
-    seats_available: int = Field(ge=0)
+    seats_available: int = Field(ge=0, strict=True)
 
 class AddSeatsIn(BaseModel):
-    seats: int = Field(ge=1)
+    seats: int = Field(ge=1, strict=True)
 
 class BookIn(BaseModel):
-    tickets: int = Field(ge=1)
+    tickets: int = Field(ge=1, strict=True)
 
 class UserOut(BaseModel):
     id: int
