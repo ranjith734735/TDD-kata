@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import or_, update
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +14,13 @@ from .security import create_access_token, decode_access_token, hash_password, v
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Event Ticket Booking System", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 class RegisterIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
