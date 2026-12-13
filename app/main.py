@@ -203,13 +203,35 @@ def my_bookings(db: Session = Depends(get_db), user: User = Depends(current_user
 
 @app.post("/api/bookings/{booking_id}/cancel", response_model=BookingOut)
 def cancel_booking(booking_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    booking = db.query(Booking).options(joinedload(Booking.event)).filter(Booking.id == booking_id).first()
-    if not booking: raise HTTPException(status_code=404, detail="Booking not found")
-    if booking.user_id != user.id: raise HTTPException(status_code=403, detail="You can only cancel your own bookings")
-    if booking.status == "cancelled": raise HTTPException(status_code=409, detail="Booking already cancelled")
-    if not event_is_future(booking.event.starts_at): raise HTTPException(status_code=400, detail="Cancellation is closed because the event has started")
-    booking.status = "cancelled"
-    booking.event.seats_available += booking.tickets
+    booking = db.query(Booking).filter(Booking.id == booking_id).first()
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking.user_id != user.id:
+        raise HTTPException(status_code=403, detail="You can only cancel your own bookings")
+    if booking.status == "cancelled":
+        raise HTTPException(status_code=409, detail="Booking already cancelled")
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    event = db.get(Event, booking.event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    if not event_is_future(event.starts_at):
+        raise HTTPException(status_code=400, detail="Cancellation is closed because the event has started")
+
+    # Conditional update ensures a repeated/concurrent cancellation restores seats only once.
+    changed = db.execute(
+        update(Booking).where(
+            Booking.id == booking_id,
+            Booking.user_id == user.id,
+            Booking.status == "confirmed",
+        ).values(status="cancelled")
+    )
+    if changed.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Booking already cancelled")
+
+    db.execute(update(Event).where(Event.id == booking.event_id).values(
+        seats_available=Event.seats_available + booking.tickets
+    ))
     db.commit()
-    db.refresh(booking)
-    return booking
+    return db.get(Booking, booking_id)
