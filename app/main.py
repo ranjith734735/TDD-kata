@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from decimal import Decimal
@@ -11,12 +12,35 @@ from sqlalchemy import or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from .database import Base, engine, get_db
+from .database import Base, engine, get_db, SessionLocal
 from .models import Booking, Event, User
 from .security import create_access_token, decode_access_token, hash_password, verify_password
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Event Ticket Booking System", version="1.0.0")
+
+
+def bootstrap_admin_from_env():
+    """Create the initial admin once, without requiring a paid Render shell."""
+    email = os.getenv("ADMIN_EMAIL", "").strip().lower()
+    password = os.getenv("ADMIN_PASSWORD", "")
+    if not email or len(password) < 12:
+        return
+
+    with SessionLocal() as db:
+        existing = db.query(User).filter(User.email == email).first()
+        if existing:
+            return
+        name = os.getenv("ADMIN_NAME", "Event Admin")
+        db.add(User(name=name, email=email, password_hash=hash_password(password), role="admin"))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+
+
+bootstrap_admin_from_env()
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
