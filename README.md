@@ -24,8 +24,23 @@ Python 3.11+, FastAPI, Pydantic, SQLAlchemy 2.x, SQLite, python-jose, Passlib, R
 ├── frontend/            # React + Vite + Tailwind UI
 ├── prompts/             # Original AI conversation exports required by assessment
 ├── tests/               # Pytest API tests
-└── requirements.txt
+├── requirements.txt
+└── render.yaml           # Single-service Render deployment
 ```
+
+## Deploy one website (Render)
+
+The production React build is served by the FastAPI application. The browser uses same-origin `/api` requests, so the frontend and API share one Render web service and one public URL.
+
+1. In Render, choose **New → Blueprint** and connect this repository.
+2. Select the `main` branch and deploy the Blueprint defined by `render.yaml`.
+3. Enter a unique `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` (at least 12 characters) when Render requests the unsynced environment variables. Render generates `SECRET_KEY`.
+4. Wait for the first deployment to finish. In the service Shell, run `python -m app.create_admin` once to create the administrator.
+5. Open the `onrender.com` URL shown in the Render dashboard. The same URL serves the React website and the FastAPI API; API documentation is at `/docs`.
+
+The Blueprint uses a paid Starter web service with a 1 GB persistent disk because SQLite must survive restarts and deployments. Do not change this to a free instance while keeping SQLite for real bookings: free services do not support persistent disks, and their filesystem is ephemeral. Free web services also spin down after 15 minutes without traffic. See [Render web services](https://render.com/docs/web-services), [persistent disks](https://render.com/docs/disks), and [free instance limitations](https://render.com/docs/free).
+
+Every push to `main` triggers a new deployment. The database file is stored at `/var/data/events.db` on the persistent disk.
 
 ## Run locally (Windows PowerShell)
 
@@ -136,5 +151,5 @@ I also used [list any other AI tools actually used, such as Gemini, and describe
 - Add pagination and richer search controls.
 - Add event detail pages and end-to-end browser tests.
 - Add coverage reporting and CI test artifacts.
-- Configure production CORS, HTTPS, secret management and a managed database before deployment.
+- Consider migrating SQLite to managed PostgreSQL as usage grows.
 - Add a production-ready admin provisioning and account recovery workflow.
