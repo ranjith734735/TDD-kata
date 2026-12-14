@@ -1,7 +1,10 @@
 from datetime import datetime, timezone
+from pathlib import Path
 from decimal import Decimal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import or_, update
@@ -243,3 +246,38 @@ def cancel_booking(booking_id: int, db: Session = Depends(get_db), user: User = 
     ))
     db.commit()
     return db.get(Booking, booking_id)
+
+
+# Serve the production React build from the same FastAPI process.
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+if FRONTEND_DIST.is_dir() and (FRONTEND_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+
+@app.get("/", include_in_schema=False)
+def frontend_home():
+    index_file = FRONTEND_DIST / "index.html"
+    if not index_file.is_file():
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Frontend build not found. Build frontend/dist before starting the production server."},
+        )
+    return FileResponse(index_file)
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def frontend_routes(full_path: str):
+    # Unknown API paths should remain API 404s, not return the React page.
+    if full_path == "api" or full_path.startswith("api/"):
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+
+    # Serve existing public files safely (for example, a favicon).
+    requested_file = (FRONTEND_DIST / full_path).resolve()
+    if FRONTEND_DIST.resolve() in requested_file.parents and requested_file.is_file():
+        return FileResponse(requested_file)
+
+    # Support client-side React routes by returning the SPA entry point.
+    index_file = FRONTEND_DIST / "index.html"
+    if index_file.is_file():
+        return FileResponse(index_file)
+    return JSONResponse(status_code=404, content={"detail": "Not Found"})
