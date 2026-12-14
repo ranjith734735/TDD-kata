@@ -4,9 +4,10 @@ A full-stack event ticket booking application built for the Incubyte Software Cr
 
 ## Features
 
+- Public event browsing without signing in; authentication is required only to book tickets or view personal bookings.
 - User registration and JWT-based login.
 - Admin-only event creation, editing, deletion and seat additions.
-- Upcoming event listing and search by name, venue, category, date range and price range.
+- Upcoming event listing and keyword search by event name, venue and category; the API also supports date-range and price-range filters.
 - Ticket booking with integer validation, availability checks and prevention of past-event bookings.
 - Booking history and owner-only cancellation.
 - Ticket price snapshot stored at booking time.
